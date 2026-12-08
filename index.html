@@ -187,8 +187,8 @@ function animate(){
    (-moveX * Math.sin(yaw) - moveY * Math.cos(yaw))
    * speed * dt;
 
- camera.position.x=character.position.x+Math.sin(yaw)*7;
- camera.position.z=character.position.z+Math.cos(yaw)*7;
+ camera.position.x=character.position.x+Math.sin(yaw)*3;
+camera.position.z=character.position.z+Math.cos(yaw)*3;
  camera.position.y=2.5+pitch;
 
  camera.lookAt(character.position.x,1,character.position.z);
