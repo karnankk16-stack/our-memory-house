@@ -19,6 +19,28 @@ border-radius:9px;font-weight:bold}
 #help{position:absolute;bottom:15px;left:12px;right:12px;
 text-align:center;background:#17131dcc;padding:12px;
 border-radius:12px;font-size:13px}
+#joystick {
+  position: absolute;
+  bottom: 75px;
+  left: 25px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: #ffffff30;
+  border: 2px solid #ffffff80;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+}
+
+#stick {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #e9b875;
+  border: 2px solid white;
+  pointer-events: none;
+}
 </style>
 </head>
 <body>
@@ -32,6 +54,9 @@ border-radius:12px;font-size:13px}
 </div>
 <div id="help">Drag to look around • Pinch to zoom • Move around your memories</div>
 
+<div id="joystick">
+  <div id="stick"></div>
+</div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
@@ -87,6 +112,55 @@ head.position.y=1.55;character.add(head);
 character.position.set(0,0,2);
 scene.add(character);
 
+const pad = document.querySelector('#joystick');
+const stick = document.querySelector('#stick');
+
+let moveX = 0;
+let moveY = 0;
+let activePointer = null;
+
+function updateStick(e) {
+  const r = pad.getBoundingClientRect();
+  let x = e.clientX - (r.left + r.width / 2);
+  let y = e.clientY - (r.top + r.height / 2);
+
+  const max = 42;
+  const length = Math.hypot(x, y);
+
+  if (length > max) {
+    x = x / length * max;
+    y = y / length * max;
+  }
+
+  moveX = x / max;
+  moveY = y / max;
+  stick.style.transform = `translate(${x}px, ${y}px)`;
+}
+
+pad.addEventListener('pointerdown', e => {
+  activePointer = e.pointerId;
+  pad.setPointerCapture(e.pointerId);
+  updateStick(e);
+});
+
+pad.addEventListener('pointermove', e => {
+  if (e.pointerId === activePointer) updateStick(e);
+});
+
+function stopMove(e) {
+  if (e.pointerId !== activePointer) return;
+
+  activePointer = null;
+  moveX = 0;
+  moveY = 0;
+  stick.style.transform = 'translate(0, 0)';
+}
+
+pad.addEventListener('pointerup', stopMove);
+pad.addEventListener('pointercancel', stopMove);
+
+const movementClock = new THREE.Clock();
+
 // Drag look
 let dragging=false,lastX=0,yaw=0,pitch=0;
 renderer.domElement.addEventListener('pointerdown',e=>{
@@ -98,14 +172,29 @@ window.addEventListener('pointermove',e=>{
  yaw-=(e.clientX-lastX)*.006;
  lastX=e.clientX;
 });
+
 function animate(){
  requestAnimationFrame(animate);
+
+ const dt = Math.min(movementClock.getDelta(), 0.05);
+ const speed = 2.5;
+
+ character.position.x +=
+   (moveX * Math.cos(yaw) - moveY * Math.sin(yaw))
+   * speed * dt;
+
+ character.position.z +=
+   (-moveX * Math.sin(yaw) - moveY * Math.cos(yaw))
+   * speed * dt;
+
  camera.position.x=character.position.x+Math.sin(yaw)*7;
  camera.position.z=character.position.z+Math.cos(yaw)*7;
  camera.position.y=2.5+pitch;
+
  camera.lookAt(character.position.x,1,character.position.z);
  renderer.render(scene,camera);
 }
+
 animate();
 
 // Lights
