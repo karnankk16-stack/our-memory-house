@@ -178,14 +178,22 @@ function animate(){
 
  const dt = Math.min(movementClock.getDelta(), 0.05);
  const speed = 2.5;
+const minX = -5.4;
+const maxX = 5.4;
+const minZ = -5.4;
+const maxZ = 5.4;
 
- character.position.x +=
-   (moveX * Math.cos(yaw) - moveY * Math.sin(yaw))
-   * speed * dt;
+ 
+const nextX = character.position.x +
+  (moveX * Math.cos(yaw) - moveY * Math.sin(yaw))
+  * speed * dt;
 
- character.position.z +=
-   (-moveX * Math.sin(yaw) - moveY * Math.cos(yaw))
-   * speed * dt;
+const nextZ = character.position.z +
+  (-moveX * Math.sin(yaw) - moveY * Math.cos(yaw))
+  * speed * dt;
+
+character.position.x = Math.max(minX, Math.min(maxX, nextX));
+character.position.z = Math.max(minZ, Math.min(maxZ, nextZ));
 
  camera.position.x=character.position.x+Math.sin(yaw)*3;
 camera.position.z=character.position.z+Math.cos(yaw)*3;
