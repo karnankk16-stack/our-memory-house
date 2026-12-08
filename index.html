@@ -1,1 +1,144 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Our Memory House</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#15131b;font-family:Arial;color:white}
+#scene{width:100vw;height:100dvh}
+#panel{position:absolute;top:12px;left:12px;right:12px;
+background:#17131dcc;padding:12px;border-radius:14px;
+display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{background:#e9b875;border:0;padding:10px 13px;
+border-radius:9px;font-weight:bold}
+#status{font-size:12px;color:#ffe1b5}
+#upload{display:none}
+#help{position:absolute;bottom:15px;left:12px;right:12px;
+text-align:center;background:#17131dcc;padding:12px;
+border-radius:12px;font-size:13px}
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<div id="panel">
+<strong>🏡 Our Memory House</strong>
+<button id="light">Lights ON</button>
+<button id="photo">Add Photo</button>
+<input id="upload" type="file" accept="image/*">
+<span id="status">Welcome home!</span>
+</div>
+<div id="help">Drag to look around • Pinch to zoom • Move around your memories</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x17131b);
+scene.fog = new THREE.Fog(0x17131b,12,30);
+
+const camera = new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,100);
+camera.position.set(0,2,7);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+document.querySelector('#scene').appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x443344,2));
+const lamp = new THREE.PointLight(0xffc783,35,20);
+lamp.position.set(0,4,0);
+lamp.castShadow=true;
+scene.add(lamp);
+
+function material(color){return new THREE.MeshStandardMaterial({color,roughness:.8})}
+function box(w,h,d,x,y,z,color){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(color));
+ m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;
+ scene.add(m);return m;
+}
+
+// Room
+box(12,.3,12,0,-.2,0,0x72533f);
+box(12,.3,12,0,5,0,0x332b3b);
+box(12,5,.3,0,2.3,-6,0x594237);
+box(.3,5,12,-6,2.3,0,0x594237);
+box(.3,5,12,6,2.3,0,0x594237);
+box(12,5,.3,0,2.3,6,0x594237);
+
+// Wall frames
+function frame(x,y,z){
+ box(1.5,1.2,.12,x,y,z,0xc18a51);
+ box(1.25,.95,.06,x,y,z-.09,0xf4dfbd);
+}
+for(let i=0;i<4;i++)frame(-4.1+i*2.7,2.7,-5.78);
+for(let i=0;i<4;i++)frame(-4.1+i*2.7,2.7,5.78);
+
+// Character
+const character=new THREE.Group();
+const body=new THREE.Mesh(new THREE.CapsuleGeometry(.35,.8,4,8),material(0x9a7de0));
+body.position.y=.85;character.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.3,20,20),material(0xf0c49e));
+head.position.y=1.55;character.add(head);
+character.position.set(0,0,2);
+scene.add(character);
+
+// Drag look
+let dragging=false,lastX=0,yaw=0,pitch=0;
+renderer.domElement.addEventListener('pointerdown',e=>{
+ dragging=true;lastX=e.clientX;
+});
+window.addEventListener('pointerup',()=>dragging=false);
+window.addEventListener('pointermove',e=>{
+ if(!dragging)return;
+ yaw-=(e.clientX-lastX)*.006;
+ lastX=e.clientX;
+});
+function animate(){
+ requestAnimationFrame(animate);
+ camera.position.x=character.position.x+Math.sin(yaw)*7;
+ camera.position.z=character.position.z+Math.cos(yaw)*7;
+ camera.position.y=2.5+pitch;
+ camera.lookAt(character.position.x,1,character.position.z);
+ renderer.render(scene,camera);
+}
+animate();
+
+// Lights
+let lightsOn=true;
+document.querySelector('#light').onclick=()=>{
+ lightsOn=!lightsOn;
+ lamp.intensity=lightsOn?35:0;
+ document.querySelector('#light').textContent=lightsOn?'Lights ON':'Lights OFF';
+};
+
+// Photo upload
+document.querySelector('#photo').onclick=()=>document.querySelector('#upload').click();
+document.querySelector('#upload').onchange=e=>{
+ const file=e.target.files[0];if(!file)return;
+ const url=URL.createObjectURL(file);
+ new THREE.TextureLoader().load(url,texture=>{
+ texture.colorSpace=THREE.SRGBColorSpace;
+ const picture=new THREE.Mesh(
+ new THREE.PlaneGeometry(1.2,.9),
+ new THREE.MeshBasicMaterial({map:texture})
+ );
+ picture.position.set(0,2.7,-5.68);
+ scene.add(picture);
+ document.querySelector('#status').textContent='Memory photo added!';
+ });
+};
+
+window.addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
+
