@@ -1,0 +1,608 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Our Memory Museum</title>
+
+<style>
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  overflow: hidden;
+  font-family: Arial, sans-serif;
+  background: #101019;
+  color: white;
+  touch-action: none;
+}
+
+canvas {
+  display: block;
+}
+
+#topbar {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: none;
+}
+
+#title {
+  font-size: 17px;
+  font-weight: bold;
+  background: #171725cc;
+  padding: 11px 15px;
+  border-radius: 12px;
+}
+
+#upload {
+  pointer-events: auto;
+  background: #b18a54;
+  color: white;
+  border: 0;
+  padding: 11px 14px;
+  border-radius: 10px;
+  font-weight: bold;
+}
+
+#help {
+  position: fixed;
+  top: 62px;
+  left: 12px;
+  z-index: 5;
+  font-size: 11px;
+  color: #eee;
+  background: #171725bb;
+  padding: 8px 11px;
+  border-radius: 9px;
+}
+
+#joystick {
+  position: fixed;
+  bottom: 28px;
+  left: 25px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: #ffffff25;
+  border: 2px solid #ffffff80;
+  z-index: 10;
+  touch-action: none;
+}
+
+#stick {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  left: 34px;
+  top: 34px;
+  border-radius: 50%;
+  background: #d8b77b;
+  border: 2px solid white;
+}
+
+#message {
+  position: fixed;
+  bottom: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  font-size: 11px;
+  color: #ddd;
+  background: #171725bb;
+  padding: 8px 12px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+#photoInput {
+  display: none;
+}
+
+#loading {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: #101019;
+  font-size: 18px;
+}
+</style>
+</head>
+
+<body>
+
+<div id="loading">Loading Our Memory Museum...</div>
+
+<div id="topbar">
+  <div id="title">🏛️ Our Memory Museum</div>
+  <button id="upload">＋ Add Photos</button>
+</div>
+
+<div id="help">
+  Drag screen to look around • Joystick to move
+</div>
+
+<input id="photoInput" type="file" accept="image/*" multiple>
+
+<div id="joystick">
+  <div id="stick"></div>
+</div>
+
+<div id="message">
+  Explore your memories ❤️
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<script>
+(() => {
+"use strict";
+
+// -------------------------
+// BASIC SETUP
+// -------------------------
+
+if (!window.THREE) {
+  document.getElementById("loading").textContent =
+    "Three.js could not load. Check your internet connection and reload.";
+  return;
+}
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x11111c);
+scene.fog = new THREE.Fog(0x11111c, 22, 65);
+
+const camera = new THREE.PerspectiveCamera(
+  65,
+  window.innerWidth / window.innerHeight,
+  0.1,
+  150
+);
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true
+});
+
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.7));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+
+document.body.appendChild(renderer.domElement);
+
+// -------------------------
+// MATERIALS
+// -------------------------
+
+function mat(color, roughness = 0.8) {
+  return new THREE.MeshStandardMaterial({
+    color,
+    roughness
+  });
+}
+
+const floorMat = mat(0x59483f);
+const wallMat = mat(0x292735);
+const goldMat = mat(0xc39b5c, 0.4);
+const darkMat = mat(0x171722);
+const whiteMat = mat(0xe8dfd0);
+
+// -------------------------
+// LIGHTING
+// -------------------------
+
+scene.add(new THREE.HemisphereLight(0xc6d6ff, 0x49342b, 1.5));
+
+const mainLight = new THREE.DirectionalLight(0xffe0b0, 2);
+mainLight.position.set(2, 10, 5);
+mainLight.castShadow = true;
+scene.add(mainLight);
+
+function addLamp(x, y, z) {
+  const light = new THREE.PointLight(0xffd69b, 2.2, 13);
+  light.position.set(x, y, z);
+  scene.add(light);
+
+  const lamp = new THREE.Mesh(
+    new THREE.SphereGeometry(0.13, 12, 12),
+    new THREE.MeshBasicMaterial({ color: 0xffe0a0 })
+  );
+  lamp.position.set(x, y, z);
+  scene.add(lamp);
+}
+
+// -------------------------
+// BUILDING
+// -------------------------
+
+function box(w, h, d, x, y, z, material) {
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d),
+    material
+  );
+
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+  return mesh;
+}
+
+// Large gallery floor and ceiling
+box(30, 0.4, 26, 0, -0.25, 0, floorMat);
+box(30, 0.4, 26, 0, 6, 0, darkMat);
+
+// Gallery walls
+box(30, 6, 0.5, 0, 2.8, -13, wallMat);
+box(0.5, 6, 26, -15, 2.8, 0, wallMat);
+box(0.5, 6, 26, 15, 2.8, 0, wallMat);
+
+// Gold floor borders
+box(30, 0.12, 0.15, 0, 0, -12.7, goldMat);
+box(0.15, 0.12, 26, -14.7, 0, 0, goldMat);
+box(0.15, 0.12, 26, 14.7, 0, 0, goldMat);
+
+// Decorative pillars
+for (let x of [-10, -5, 5, 10]) {
+  for (let z of [-7, 7]) {
+    box(0.5, 5, 0.5, x, 2.5, z, goldMat);
+  }
+}
+
+// Lights
+for (let x of [-10, -5, 0, 5, 10]) {
+  addLamp(x, 5.4, 0);
+  addLamp(x, 4.5, -10);
+}
+
+// -------------------------
+// PHOTO FRAME SYSTEM
+// -------------------------
+
+const photoFrames = [];
+
+function makeFrame(x, y, z, rotation = 0) {
+  const group = new THREE.Group();
+
+  const outer = new THREE.Mesh(
+    new THREE.BoxGeometry(2.1, 1.7, 0.16),
+    goldMat
+  );
+
+  group.add(outer);
+
+  const inner = new THREE.Mesh(
+    new THREE.BoxGeometry(1.85, 1.45, 0.04),
+    darkMat
+  );
+
+  inner.position.z = 0.1;
+  group.add(inner);
+
+  const canvas = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.7, 1.3),
+    new THREE.MeshBasicMaterial({
+      color: 0x777080
+    })
+  );
+
+  canvas.position.z = 0.14;
+  group.add(canvas);
+
+  const texture = new THREE.CanvasTexture(
+    createPlaceholder()
+  );
+
+  canvas.material = new THREE.MeshBasicMaterial({
+    map: texture
+  });
+
+  group.position.set(x, y, z);
+  group.rotation.y = rotation;
+
+  scene.add(group);
+
+  photoFrames.push({
+    mesh: canvas,
+    texture
+  });
+}
+
+function createPlaceholder() {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 384;
+
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#51465e";
+  ctx.fillRect(0, 0, 512, 384);
+
+  ctx.fillStyle = "#e7c58e";
+  ctx.font = "bold 32px Arial";
+  ctx.textAlign = "center";
+  ctx.fillText("Our Memories ❤️", 256, 200);
+
+  return c;
+}
+
+// Back wall frames
+for (let x = -12; x <= 12; x += 3) {
+  makeFrame(x, 2.8, -12.65);
+}
+
+// Left wall frames
+for (let z = -9; z <= 9; z += 3) {
+  makeFrame(-14.65, 2.8, z, Math.PI / 2);
+}
+
+// Right wall frames
+for (let z = -9; z <= 9; z += 3) {
+  makeFrame(14.65, 2.8, z, -Math.PI / 2);
+}
+
+// -------------------------
+// PHOTO UPLOAD
+// -------------------------
+
+const photoInput = document.getElementById("photoInput");
+
+document.getElementById("upload").addEventListener("click", () => {
+  photoInput.click();
+});
+
+photoInput.addEventListener("change", event => {
+  const files = Array.from(event.target.files || []);
+
+  files.forEach((file, index) => {
+    if (!file.type.startsWith("image/")) return;
+
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      const loader = new THREE.TextureLoader();
+
+      loader.load(reader.result, texture => {
+        texture.encoding = THREE.sRGBEncoding;
+
+        const frame = photoFrames[index % photoFrames.length];
+
+        frame.mesh.material.map = texture;
+        frame.mesh.material.color.set(0xffffff);
+        frame.mesh.material.needsUpdate = true;
+      });
+    };
+
+    reader.readAsDataURL(file);
+  });
+
+  event.target.value = "";
+});
+
+// -------------------------
+// CHARACTER CREATION
+// -------------------------
+
+function createCharacter(bodyColor, skinColor, x, z) {
+  const group = new THREE.Group();
+
+  const body = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.34, 0.75, 4, 10),
+    mat(bodyColor)
+  );
+
+  body.position.y = 0.85;
+  group.add(body);
+
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.3, 24, 24),
+    mat(skinColor)
+  );
+
+  head.position.y = 1.55;
+  group.add(head);
+
+  const hair = new THREE.Mesh(
+    new THREE.SphereGeometry(
+      0.31, 20, 16, 0, Math.PI * 2, 0, Math.PI / 2
+    ),
+    mat(0x241b1b)
+  );
+
+  hair.position.y = 1.69;
+  group.add(hair);
+
+  group.position.set(x, 0, z);
+  scene.add(group);
+
+  return {
+    group,
+    body,
+    head
+  };
+}
+
+// Boy: controllable character
+const boy = createCharacter(0x526fd1, 0xe9b88e, 0, 3);
+
+// Girl: demonstration companion character
+const girl = createCharacter(0xc66caa, 0xeac09b, 2, 3);
+
+// -------------------------
+// JOYSTICK
+// -------------------------
+
+const pad = document.getElementById("joystick");
+const stick = document.getElementById("stick");
+
+let moveX = 0;
+let moveY = 0;
+let activePointer = null;
+
+function updateStick(e) {
+  const r = pad.getBoundingClientRect();
+
+  let x = e.clientX - (r.left + r.width / 2);
+  let y = e.clientY - (r.top + r.height / 2);
+
+  const max = 38;
+  const length = Math.hypot(x, y);
+
+  if (length > max) {
+    x = x / length * max;
+    y = y / length * max;
+  }
+
+  moveX = x / max;
+  moveY = y / max;
+
+  stick.style.transform = `translate(${x}px, ${y}px)`;
+}
+
+pad.addEventListener("pointerdown", e => {
+  activePointer = e.pointerId;
+  pad.setPointerCapture(e.pointerId);
+  updateStick(e);
+});
+
+pad.addEventListener("pointermove", e => {
+  if (e.pointerId === activePointer) updateStick(e);
+});
+
+function stopMove(e) {
+  if (e.pointerId !== activePointer) return;
+
+  activePointer = null;
+  moveX = 0;
+  moveY = 0;
+  stick.style.transform = "translate(0,0)";
+}
+
+pad.addEventListener("pointerup", stopMove);
+pad.addEventListener("pointercancel", stopMove);
+
+// -------------------------
+// CAMERA LOOK
+// -------------------------
+
+let yaw = 0;
+let pitch = 0;
+let dragging = false;
+let lastX = 0;
+let lastY = 0;
+
+renderer.domElement.addEventListener("pointerdown", e => {
+  dragging = true;
+  lastX = e.clientX;
+  lastY = e.clientY;
+});
+
+window.addEventListener("pointerup", () => {
+  dragging = false;
+});
+
+window.addEventListener("pointermove", e => {
+  if (!dragging) return;
+
+  yaw -= (e.clientX - lastX) * 0.006;
+  pitch += (e.clientY - lastY) * 0.004;
+
+  pitch = Math.max(-0.35, Math.min(0.55, pitch));
+
+  lastX = e.clientX;
+  lastY = e.clientY;
+});
+
+// -------------------------
+// MOVEMENT AND ANIMATION
+// -------------------------
+
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const speed = 3.2;
+
+  const nextX = boy.group.position.x +
+    (moveX * Math.cos(yaw) - moveY * Math.sin(yaw))
+    * speed * dt;
+
+  const nextZ = boy.group.position.z +
+    (-moveX * Math.sin(yaw) - moveY * Math.cos(yaw))
+    * speed * dt;
+
+  // Keep the character inside the gallery
+  boy.group.position.x = Math.max(-13.5, Math.min(13.5, nextX));
+  boy.group.position.z = Math.max(-11.5, Math.min(11.5, nextZ));
+
+  // Face the direction of movement
+  if (Math.abs(moveX) + Math.abs(moveY) > 0.1) {
+    boy.group.rotation.y = Math.atan2(moveX, moveY) + yaw;
+  }
+
+  // Simple companion demonstration movement
+  const targetX = boy.group.position.x + 1.5;
+  const targetZ = boy.group.position.z + 1.5;
+
+  girl.group.position.x +=
+    (targetX - girl.group.position.x) * Math.min(dt * 1.5, 1);
+
+  girl.group.position.z +=
+    (targetZ - girl.group.position.z) * Math.min(dt * 1.5, 1);
+
+  girl.group.rotation.y = boy.group.rotation.y;
+
+  // Camera follows behind the boy
+  const cameraDistance = 4.5;
+
+  camera.position.x =
+    boy.group.position.x + Math.sin(yaw) * cameraDistance;
+
+  camera.position.z =
+    boy.group.position.z + Math.cos(yaw) * cameraDistance;
+
+  camera.position.y = 3 + pitch;
+
+  camera.lookAt(
+    boy.group.position.x,
+    1.1,
+    boy.group.position.z
+  );
+
+  renderer.render(scene, camera);
+}
+
+// -------------------------
+// RESIZE
+// -------------------------
+
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// START
+document.getElementById("loading").style.display = "none";
+animate();
+
+})();
+</script>
+
+</body>
+</html>
