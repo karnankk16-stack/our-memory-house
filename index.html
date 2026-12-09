@@ -183,7 +183,9 @@ window.addEventListener('pointermove',e=>{
 function animate(){
  requestAnimationFrame(animate);
 
- const dt = Math.min(movementClock.getDelta(), 0.05);
+const dt = Math.min(movementClock.getDelta(), 0.05);
+const speed = 2.5;
+
 const minX = -8.5;
 const maxX = 8.5;
 const minZ = -6.5;
