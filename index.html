@@ -87,12 +87,19 @@ function box(w,h,d,x,y,z,color){
  scene.add(m);return m;
 }
 
-// Room
-box(12,.3,12,0,-.2,0,0x72533f);
-box(12,.3,12,0,5,0,0x332b3b);
-box(12,5,.3,0,2.3,-6,0x594237);
-box(.3,5,12,-6,2.3,0,0x594237);
-box(.3,5,12,6,2.3,0,0x594237);
+ // Room - Grand Memory Gallery
+ box(24,.3,20,0,-.2,0,0x72533f);
+ box(24,.3,20,0,5,0,0x332b3b);
+
+ // Back wall
+ box(24,5,.3,0,2.3,-10,0x594237);
+
+ // Left wall
+ box(.3,5,20,-12,2.3,0,0x594237);
+
+ // Right wall
+ box(.3,5,20,12,2.3,0,0x594237);
+
 
 
 // Wall frames
@@ -177,11 +184,10 @@ function animate(){
  requestAnimationFrame(animate);
 
  const dt = Math.min(movementClock.getDelta(), 0.05);
- const speed = 2.5;
-const minX = -5.4;
-const maxX = 5.4;
-const minZ = -5.4;
-const maxZ = 5.4;
+const minX = -8.5;
+const maxX = 8.5;
+const minZ = -6.5;
+const maxZ = 6.5;
 
  
 const nextX = character.position.x +
